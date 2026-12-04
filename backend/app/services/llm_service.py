@@ -233,11 +233,11 @@ class LLMService:
             except json.JSONDecodeError:
                 pass
 
-        # 3. 提取第一个 { 到最后一个 } 之间的内容
+        # 3. 提取第一个 { 到最后一个 } 之间的内容（若无闭合 }，取到结尾并尝试修复截断）
         start = text.find('{')
         end = text.rfind('}')
-        if start != -1 and end != -1 and end > start:
-            json_str = text[start:end + 1]
+        if start != -1:
+            json_str = text[start:end + 1] if (end != -1 and end > start) else text[start:]
             try:
                 return json.loads(json_str)
             except json.JSONDecodeError:
@@ -262,26 +262,50 @@ class LLMService:
         return None
 
     def _repair_truncated_json(self, text: str) -> str | None:
-        """尝试修复被截断的 JSON"""
+        """尝试修复被截断的 JSON（按括号栈正确闭合嵌套结构）"""
         # 统计未闭合的括号
         open_braces = text.count('{') - text.count('}')
         open_brackets = text.count('[') - text.count(']')
 
-        if open_braces > 0 or open_brackets > 0:
-            # 检查是否在字符串中间截断
-            in_string = False
-            for ch in text:
-                if ch == '"' and (not text or text[-1] != '\\'):
-                    in_string = not in_string
-            if in_string:
-                text += '"'
+        if open_braces <= 0 and open_brackets <= 0:
+            return None
 
-            # 补齐缺失的括号
-            text += ']' * open_brackets
-            text += '}' * open_braces
-            return text
+        # 检查是否在字符串中间截断
+        in_string = False
+        escaped = False
+        for ch in text:
+            if escaped:
+                escaped = False
+                continue
+            if ch == '\\':
+                escaped = True
+            elif ch == '"':
+                in_string = not in_string
+        if in_string:
+            text += '"'
 
-        return None
+        # 用括号栈按正确嵌套顺序补齐
+        stack = []
+        in_str = False
+        esc = False
+        for ch in text:
+            if esc:
+                esc = False
+                continue
+            if ch == '\\':
+                esc = True
+            elif ch == '"':
+                in_str = not in_str
+            elif not in_str:
+                if ch in '{[':
+                    stack.append(ch)
+                elif ch in '}]' and stack:
+                    stack.pop()
+
+        for opener in reversed(stack):
+            text += '}' if opener == '{' else ']'
+
+        return text
 
 
 # 全局单例
