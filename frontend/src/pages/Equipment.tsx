@@ -3,7 +3,7 @@ import {
   Backpack, Tent, CookingPot, Shirt, Footprints, Flashlight,
   Smartphone, HeartPulse, Map, Wrench, Package, Plus, Trash2,
   Weight, ChevronDown, ChevronRight, Sparkles, ArrowRight, Check,
-  Loader2,
+  Loader2, X,
 } from 'lucide-react'
 import api from '../services/api'
 
@@ -147,6 +147,10 @@ export default function Equipment() {
   const [showGuide, setShowGuide] = useState(false)
   const [guideStep, setGuideStep] = useState(0)
   const [addingItem, setAddingItem] = useState<number | null>(null) // category_id being added to
+  // 行内编辑草稿：只有点"保存"才提交，"取消"还原
+  type Draft = { name: string; brand: string; quantity: number; weight: number }
+  const [drafts, setDrafts] = useState<Record<number, Draft>>({})
+  const [savingId, setSavingId] = useState<number | null>(null)
 
   // 初始化：加载分类和装备
   useEffect(() => {
@@ -190,23 +194,51 @@ export default function Equipment() {
   const getItemsByCategory = (catId: number) =>
     items.filter(item => item.category_id === catId)
 
-  const updateItemField = async (item: GearItem, field: string, value: any) => {
-    // 乐观更新
-    setItems(prev => prev.map(i => i.id === item.id ? { ...i, [field]: value } : i))
+  // 草稿编辑：修改字段写入草稿，不立即保存
+  const setDraftField = (item: GearItem, field: keyof Draft, value: any) => {
+    setDrafts(prev => ({
+      ...prev,
+      [item.id]: {
+        name: prev[item.id]?.name ?? item.name,
+        brand: prev[item.id]?.brand ?? item.brand,
+        quantity: prev[item.id]?.quantity ?? item.quantity,
+        weight: prev[item.id]?.weight ?? item.weight,
+        ...{ [field]: value },
+      },
+    }))
+  }
+
+  const isDirty = (item: GearItem) => {
+    const d = drafts[item.id]
+    if (!d) return false
+    return d.name !== item.name || d.brand !== item.brand
+      || d.quantity !== item.quantity || d.weight !== item.weight
+  }
+
+  const saveDraft = async (item: GearItem) => {
+    const d = drafts[item.id]
+    if (!d) return
+    setSavingId(item.id)
     try {
       await api.put(`/equipment/items/${item.id}`, {
         category_id: item.category_id,
-        name: item.name,
-        brand: item.brand,
-        model: field === 'model' ? value : item.model,
-        weight: field === 'weight' ? value : item.weight,
-        quantity: field === 'quantity' ? value : item.quantity,
-        description: item.description,
+        name: d.name, brand: d.brand, model: item.model,
+        weight: d.weight, quantity: d.quantity, description: item.description,
       })
-    } catch {
-      // 回滚
-      setItems(prev => prev.map(i => i.id === item.id ? item : i))
+      setItems(prev => prev.map(i => i.id === item.id
+        ? { ...i, name: d.name, brand: d.brand, weight: d.weight, quantity: d.quantity }
+        : i))
+      setDrafts(prev => { const n = { ...prev }; delete n[item.id]; return n })
+    } catch (err) {
+      console.error('保存失败:', err)
+      alert('保存失败，请重试')
+    } finally {
+      setSavingId(null)
     }
+  }
+
+  const cancelDraft = (itemId: number) => {
+    setDrafts(prev => { const n = { ...prev }; delete n[itemId]; return n })
   }
 
   const addItem = async (catId: number) => {
@@ -417,15 +449,20 @@ export default function Equipment() {
                         </tr>
                       </thead>
                       <tbody>
-                        {catItems.map(item => (
-                          <tr key={item.id} className="border-t border-gray-50 hover:bg-gray-50/50 group">
+                        {catItems.map(item => {
+                          const d = drafts[item.id] || {
+                            name: item.name, brand: item.brand,
+                            quantity: item.quantity, weight: item.weight,
+                          }
+                          const dirty = isDirty(item)
+                          const saving = savingId === item.id
+                          return (
+                          <tr key={item.id} className={`border-t border-gray-50 group ${dirty ? 'bg-amber-50/60' : 'hover:bg-gray-50/50'}`}>
                             <td className="px-5 py-1.5">
                               <input
                                 type="text"
-                                defaultValue={item.name}
-                                onBlur={(e) => {
-                                  if (e.target.value !== item.name) updateItemField(item, 'name', e.target.value)
-                                }}
+                                value={d.name}
+                                onChange={(e) => setDraftField(item, 'name', e.target.value)}
                                 placeholder="装备名称"
                                 className="w-full text-sm bg-transparent border-none focus:outline-none focus:ring-0 placeholder-gray-300"
                               />
@@ -433,8 +470,8 @@ export default function Equipment() {
                             <td className="px-2 py-1.5">
                               <input
                                 type="text"
-                                defaultValue={item.brand}
-                                onBlur={(e) => updateItemField(item, 'brand', e.target.value)}
+                                value={d.brand}
+                                onChange={(e) => setDraftField(item, 'brand', e.target.value)}
                                 placeholder="品牌"
                                 className="w-full text-xs bg-transparent border-none focus:outline-none focus:ring-0 placeholder-gray-300 text-gray-500"
                               />
@@ -442,11 +479,8 @@ export default function Equipment() {
                             <td className="px-2 py-1.5">
                               <input
                                 type="number"
-                                defaultValue={item.quantity}
-                                onBlur={(e) => {
-                                  const v = parseInt(e.target.value) || 1
-                                  if (v !== item.quantity) updateItemField(item, 'quantity', v)
-                                }}
+                                value={d.quantity}
+                                onChange={(e) => setDraftField(item, 'quantity', parseInt(e.target.value) || 1)}
                                 min={0}
                                 className="w-full text-center text-sm bg-gray-50 rounded border border-gray-200 py-0.5"
                               />
@@ -454,26 +488,48 @@ export default function Equipment() {
                             <td className="px-2 py-1.5">
                               <input
                                 type="number"
-                                defaultValue={item.weight || ''}
-                                onBlur={(e) => {
-                                  const v = parseInt(e.target.value) || 0
-                                  if (v !== item.weight) updateItemField(item, 'weight', v)
-                                }}
+                                value={d.weight}
+                                onChange={(e) => setDraftField(item, 'weight', parseInt(e.target.value) || 0)}
                                 placeholder="0"
                                 className="w-full text-right text-sm bg-gray-50 rounded border border-gray-200 py-0.5"
                               />
                             </td>
                             <td className="px-2 py-1.5">
-                              <button
-                                onClick={() => deleteItem(item.id)}
-                                className="p-1.5 -m-1 text-gray-300 hover:text-red-500 rounded-lg hover:bg-red-50 transition-colors opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
-                                title="删除装备"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
+                              <div className="flex items-center gap-1">
+                                {dirty && (
+                                  <>
+                                    <button
+                                      onClick={() => saveDraft(item)}
+                                      disabled={saving}
+                                      className="p-1.5 text-green-600 hover:bg-green-50 rounded-lg transition-colors disabled:opacity-50"
+                                      title="保存修改"
+                                    >
+                                      {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+                                    </button>
+                                    <button
+                                      onClick={() => cancelDraft(item.id)}
+                                      disabled={saving}
+                                      className="p-1.5 text-gray-400 hover:bg-gray-100 rounded-lg transition-colors disabled:opacity-50"
+                                      title="取消修改"
+                                    >
+                                      <X className="w-4 h-4" />
+                                    </button>
+                                  </>
+                                )}
+                                {!dirty && (
+                                  <button
+                                    onClick={() => deleteItem(item.id)}
+                                    className="p-1.5 text-gray-300 hover:text-red-500 rounded-lg hover:bg-red-50 transition-colors opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
+                                    title="删除装备"
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                  </button>
+                                )}
+                              </div>
                             </td>
                           </tr>
-                        ))}
+                          )
+                        })}
                       </tbody>
                     </table>
                     </div>

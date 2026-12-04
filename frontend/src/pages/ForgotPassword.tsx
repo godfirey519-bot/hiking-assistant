@@ -13,12 +13,21 @@ export default function ForgotPassword() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError('')
+    const emailRe = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/
+    if (!emailRe.test(email.trim())) {
+      setError('邮箱格式不正确，请填写注册时使用的有效邮箱')
+      return
+    }
     setLoading(true)
     try {
-      const res = await api.post('/auth/forgot-password', { email })
+      const res = await api.post('/auth/forgot-password', { email: email.trim() })
       setResult(res.data)
     } catch (err: any) {
-      setError(err.response?.data?.detail || '发送失败，请重试')
+      const detail = err.response?.data?.detail
+      const msg = Array.isArray(detail)
+        ? detail.map((d: any) => d.msg || d).join('；')
+        : (detail || '发送失败，请重试')
+      setError(msg)
     } finally {
       setLoading(false)
     }

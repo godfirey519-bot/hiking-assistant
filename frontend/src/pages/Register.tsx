@@ -16,13 +16,24 @@ export default function Register() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError('')
+    // 邮箱格式本地校验（与后端一致，避免 422）
+    const emailRe = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/
+    if (!emailRe.test(email.trim())) {
+      setError('邮箱格式不正确，请填写有效邮箱（如 name@example.com）')
+      return
+    }
     setLoading(true)
     try {
-      const res = await api.post('/auth/register', { username, email, password })
+      const res = await api.post('/auth/register', { username, email: email.trim(), password })
       setAuth(res.data.access_token, res.data.user)
       navigate('/')
     } catch (err: any) {
-      setError(err.response?.data?.detail || '注册失败')
+      const detail = err.response?.data?.detail
+      // 兼容 FastAPI 422 的数组结构
+      const msg = Array.isArray(detail)
+        ? detail.map((d: any) => d.msg || d).join('；')
+        : (detail || '注册失败')
+      setError(msg)
     } finally {
       setLoading(false)
     }

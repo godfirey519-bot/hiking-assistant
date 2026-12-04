@@ -5,6 +5,29 @@ import uuid
 from tests.conftest import _register_and_login
 
 
+async def test_register_rejects_invalid_email(client):
+    """非法邮箱（如 123@1）必须被拒绝，避免后续忘记密码收不到凭证"""
+    for bad in ["123@1", "abc", "a@b.c", "x@", "@x.com", "a b@test.com"]:
+        r = await client.post("/api/auth/register", json={
+            "username": f"bad_{uuid.uuid4().hex[:6]}", "email": bad, "password": "testpass123",
+        })
+        assert r.status_code == 422, f"{bad} 应被拒绝，实际 {r.status_code}"
+
+
+async def test_register_accepts_valid_emails(client):
+    for good in [f"ok_{uuid.uuid4().hex[:6]}@test.com",
+                 f"user.name+tag_{uuid.uuid4().hex[:4]}@sub.example.co.uk"]:
+        r = await client.post("/api/auth/register", json={
+            "username": f"ok_{uuid.uuid4().hex[:6]}", "email": good, "password": "testpass123",
+        })
+        assert r.status_code == 200, f"{good} 应被接受，实际 {r.status_code}"
+
+
+async def test_forgot_password_rejects_invalid_email(client):
+    r = await client.post("/api/auth/forgot-password", json={"email": "123@1"})
+    assert r.status_code == 422
+
+
 async def test_register_success(client):
     uname = f"reg_{uuid.uuid4().hex[:8]}"
     r = await client.post("/api/auth/register", json={

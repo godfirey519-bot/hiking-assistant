@@ -1,5 +1,5 @@
 // 徒步助手 Service Worker — 离线缓存 + 瓦片缓存 + API 兜底
-const CACHE_NAME = 'hiking-assistant-vmx8agwtt';
+const CACHE_NAME = 'hiking-assistant-vmx8odduk';
 // 派生缓存（随 CACHE_NAME 版本自动轮换，activate 阶段统一清理）
 const TILE_CACHE = CACHE_NAME + '-tiles';
 const API_CACHE = CACHE_NAME + '-api';

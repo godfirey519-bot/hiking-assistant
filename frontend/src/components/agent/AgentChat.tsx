@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { Send, Loader2, Sparkles, User, Bot, Trash2 } from 'lucide-react'
 import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
 import PlanResult from './PlanResult'
 import { mapPlanToResult } from '../../utils/planMapper'
 import { shouldPlan } from '../../utils/planIntent'
@@ -217,6 +218,7 @@ export default function AgentChat({ initialInput = '' }: { initialInput?: string
               {msg.role === 'assistant' && !msg.plan && msg.content !== '' && msg.content !== PLAN_LOADING && (
                 <div className="bg-white border border-gray-200 px-4 py-3 rounded-2xl rounded-bl-md text-sm leading-relaxed text-gray-700">
                   <ReactMarkdown
+                    remarkPlugins={[remarkGfm]}
                     components={{
                       h1: ({ children }) => <h3 className="font-bold text-gray-900 mt-2 mb-1">{children}</h3>,
                       h2: ({ children }) => <h3 className="font-bold text-gray-900 mt-2 mb-1">{children}</h3>,
@@ -227,6 +229,15 @@ export default function AgentChat({ initialInput = '' }: { initialInput?: string
                       li: ({ children }) => <li className="my-0.5">{children}</li>,
                       strong: ({ children }) => <strong className="font-semibold text-gray-900">{children}</strong>,
                       a: ({ children, href }) => <a href={href} target="_blank" rel="noreferrer" className="text-primary underline">{children}</a>,
+                      // 表格（GFM）：移动端可横向滚动
+                      table: ({ children }) => (
+                        <div className="overflow-x-auto my-2">
+                          <table className="min-w-[400px] w-full text-xs border-collapse">{children}</table>
+                        </div>
+                      ),
+                      thead: ({ children }) => <thead className="bg-gray-50">{children}</thead>,
+                      th: ({ children }) => <th className="border border-gray-200 px-2 py-1.5 text-left font-semibold text-gray-700">{children}</th>,
+                      td: ({ children }) => <td className="border border-gray-200 px-2 py-1.5 text-gray-600 align-top">{children}</td>,
                     }}
                   >
                     {msg.content}
