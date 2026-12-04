@@ -1,4 +1,4 @@
-# 徒步助手 (Hiking Assistant)
+﻿# 徒步助手 (Hiking Assistant)
 
 多 AI Agent 协作的智能徒步规划助手。输入徒步意图 → 6 个 Agent 协作 → 生成完整方案（路线/装备/天气/路餐/安全/日程）。
 
@@ -18,7 +18,7 @@ npm run dev
 
 ## 技术栈
 
-- **前端**: React 18 + TypeScript + Vite + Tailwind CSS
+- **前端**: React 19 + TypeScript + Vite 8 + Tailwind CSS v4
 - **后端**: Python 3.12 + FastAPI + SQLAlchemy 2.0 (async) + SQLite
 - **LLM**: DeepSeek (`deepseek-chat`), key 在 `backend/.env`
 - **搜索**: DuckDuckGo (免费), ddgs 库
@@ -50,7 +50,7 @@ npm run dev
 
 ### 路线查询三级递进
 ```
-知识库 42条 → LLM 模型知识 → DuckDuckGo 联网搜索 → LLM 提取
+知识库 151条 → LLM 模型知识 → DuckDuckGo 联网搜索 → LLM 提取
   秒级             ~15s              ~20s              自动
 ```
 
@@ -58,7 +58,7 @@ npm run dev
 
 ### 后端
 - `app/workflows/plan_workflow.py` — 工作流编排
-- `app/agents/route_analyst.py` — 路线分析 + 42条知识库 + 联网搜索
+- `app/agents/route_analyst.py` — 路线分析 + 151条知识库 + 联网搜索
 - `app/agents/synthesizer.py` — LLM 汇总（装备个性化/日程/路餐）
 - `app/agents/equipment_planner.py` — 装备规则引擎
 - `app/services/weather_service.py` — Open-Meteo 天气
@@ -72,7 +72,7 @@ npm run dev
 
 ### 前端
 - `src/pages/Equipment.tsx` — 装备管理（API持久化+首次引导+13分类）
-- `src/pages/RoutesPage.tsx` — 路线管理（GPX上传+搜索+136条卡片）
+- `src/pages/RoutesPage.tsx` — 路线管理（GPX上传+搜索+151条卡片）
 - `src/pages/PlanNew.tsx` — 新建规划入口（聊天式）
 - `src/pages/PlanDetail.tsx` — 方案详情（7大区块+Agent日志）
 - `src/pages/PlanHistory.tsx` — 历史规划列表
@@ -90,7 +90,7 @@ npm run dev
 
 - [x] 聊天式 Agent 交互（Q&A→方案）
 - [x] **AI 通用对话**（可回答任意问题，徒步话题引导用户生成方案）
-- [x] 136条路线知识库（135条有详细日程分段）
+- [x] 151条路线知识库（全部有详细日程分段，另有独库公路全线 19 天分段）
 - [x] 联网搜索未知路线（DDG + LLM 提取）
 - [x] 装备管理（13分类，API持久化，首次引导，预设模板）
 - [x] GPX 上传（拖拽+按钮，自动解析距离/爬升/轨迹点）
